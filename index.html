@@ -125,10 +125,8 @@ function draw(){
   $('question').textContent=task.title;
   $('story').innerHTML=task.story;
   $('guide').innerHTML=guides[mode];
-  $('inputs').innerHTML=task.to===0 && mode!==0
+  $('inputs').innerHTML=task.to===0
     ? '<div class="fraction-fields" role="group" aria-label="Wahrscheinlichkeit als Bruch"><input id="numerator" class="short" inputmode="numeric" autocomplete="off"><label for="numerator">Zähler'+(mode===1?' · passende Möglichkeiten':'')+'</label><span class="fraction-bar" aria-hidden="true"></span><input id="denominator" class="short" inputmode="numeric" autocomplete="off"><label for="denominator">Nenner'+(mode===1?' · alle Möglichkeiten':'')+'</label></div>'
-    : task.to===0
-    ? '<label>Zähler <small>obere Zahl</small><input id="numerator" class="short" inputmode="numeric" autocomplete="off"></label><label>Nenner <small>untere Zahl</small><input id="denominator" class="short" inputmode="numeric" autocomplete="off"></label>'
     : '<label>'+formats[task.to]+'<br><input id="value" inputmode="decimal" autocomplete="off"></label>'+(task.to===2?'<strong aria-hidden="true">%</strong>':'');
   if(mode===1) $('inputs').insertAdjacentHTML('beforeend','<small>Trage die Anzahlen ein, die du in der Aufgabe zählst.</small>');
   show('');
