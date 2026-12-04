@@ -10,13 +10,13 @@
 .fraction-fields input{text-align:center;grid-column:1}
 .fraction-fields label{font-size:.92em}
 .fraction-bar{grid-column:1;height:2px;background:#28234e;border-radius:1px}
-</style>
+#tree-options{margin:0 0 16px}select{font:inherit;color:inherit;padding:6px;border:1px solid #8889aa;border-radius:8px;max-width:100%}</style>
 <header><div class="wrap"><h1>Zufall verstehen</h1><p>Wahrscheinlichkeiten umwandeln, als Bruch angeben und im Baumdiagramm ablesen.</p></div></header>
 <main><div class="wrap">
 <nav aria-label="Übungsbereiche"><button data-mode="0" aria-pressed="true">Schreibweisen</button><button data-mode="1" aria-pressed="false">Einzelereignisse</button><button data-mode="2" aria-pressed="false">Baumdiagramme</button></nav>
 <article aria-labelledby="question">
 <div class="top"><span class="category" id="category"></span><span class="score" id="score"></span></div>
-<h2 id="question"></h2><div class="story" id="story"></div>
+<div id="tree-options" hidden><label for="tree-type">Was möchtest du üben?</label><select id="tree-type"><option value="all">Alle Baumdiagramm-Aufgaben</option><option value="branch">Fehlenden Ast ergänzen</option><option value="single">Einen ganzen Pfad berechnen</option><option value="multiple">Mehrere Pfade zusammenrechnen</option></select></div><h2 id="question"></h2><div class="story" id="story"></div>
 <form id="answer"><div id="inputs" class="inputs"></div><div class="feedback" id="feedback" role="status"></div>
 <div class="actions"><button class="primary" id="check">Prüfen</button><button type="button" id="hint">Tipp</button><button type="button" id="solution">Lösung</button><button type="button" class="next" id="next">Nächste Aufgabe</button></div></form>
 </article>
@@ -70,21 +70,40 @@ const trees = [[1,2],[1,3],[2,3],[1,4],[3,4],[2,5],[3,5]].flatMap(([red,d]) => {
       const n=i%2?blue:red, color=i%2?'Blau':'Rot';
       const stage=i<2?'Beim ersten Ziehen':i<4?'Nach einer roten Kugel':'Nach einer blauen Kugel';
       const setup=i<2?'Du ziehst einmal blind aus einem Beutel mit roten und blauen Kugeln.':'Du ziehst zweimal blind aus demselben Beutel. Nach dem ersten Ziehen legst du die Kugel zurück.';
-      return {n,d,to:0,title:'Welche Wahrscheinlichkeit fehlt am Ast mit dem Fragezeichen?',story:setup+' '+stage+' ist die Wahrscheinlichkeit für '+color+' gesucht.'+tree(i>=2,r,b,i),tip:'Die beiden Äste, die an derselben Stelle beginnen, ergeben zusammen 1. Bei '+d+' im Nenner ist 1 gleich '+d+'/'+d+'.',explain:'Ziehe die Wahrscheinlichkeit des anderen Astes von 1 ab. '+frac(d,d)+' − '+frac(d-n,d)+' = '+frac(n,d)+'.'};
+      return {n,d,to:0,type:'branch',title:'Welche Wahrscheinlichkeit fehlt am Ast mit dem Fragezeichen?',story:setup+' '+stage+' ist die Wahrscheinlichkeit für '+color+' gesucht.'+tree(i>=2,r,b,i),tip:'Die beiden Äste, die an derselben Stelle beginnen, ergeben zusammen 1. Bei '+d+' im Nenner ist 1 gleich '+d+'/'+d+'.',explain:'Ziehe die Wahrscheinlichkeit des anderen Astes von 1 ab. '+frac(d,d)+' − '+frac(d-n,d)+' = '+frac(n,d)+'.'};
     }),
-    {n:red*blue,d:d*d,to:0,title:'Wie wahrscheinlich ist zuerst Rot, dann Blau?',story:'Du ziehst zweimal blind. Nach dem ersten Ziehen legst du die Kugel zurück. Folge dem Weg für zuerst Rot und dann Blau. Gib die Wahrscheinlichkeit für den ganzen Weg als Bruch an.'+tree(true,r,b,-1),tip:'Multipliziere die Wahrscheinlichkeiten der beiden Äste auf diesem Weg. Bei Brüchen rechnest du Zähler mal Zähler und Nenner mal Nenner.',explain:frac(red,d)+' · '+frac(blue,d)+' = '+frac(red*blue,d*d)+'.'}
+    ...[
+      ['zuerst Rot, dann Rot', [[red,red]]],
+      ['zuerst Rot, dann Blau', [[red,blue]]],
+      ['zuerst Blau, dann Rot', [[blue,red]]],
+      ['zuerst Blau, dann Blau', [[blue,blue]]],
+      ['genau eine rote Kugel', [[red,blue],[blue,red]]],
+      ['zweimal dieselbe Farbe', [[red,red],[blue,blue]]],
+      ['mindestens eine rote Kugel', [[red,red],[red,blue],[blue,red]]]
+    ].map(([event,paths]) => {
+      const multiple=paths.length>1;
+      const n=paths.reduce((sum,[first,second])=>sum+first*second,0);
+      const steps=paths.map(([first,second])=>frac(first,d)+' · '+frac(second,d)+' = '+frac(first*second,d*d));
+      const total=paths.map(([first,second])=>frac(first*second,d*d)).join(' + ');
+      return {n,d:d*d,to:0,type:multiple?'multiple':'single',title:'Wie wahrscheinlich ist dieses Ergebnis?',story:'Du ziehst zweimal blind aus demselben Beutel. Nach dem ersten Ziehen legst du die Kugel zurück. Gesucht: '+event+'. Gib die Wahrscheinlichkeit als Bruch an.'+tree(true,r,b,-1),
+        tip:multiple?'Suche alle Wege von „Start“ bis zum Ende, die zur Frage passen. Multipliziere auf jedem Weg die beiden Wahrscheinlichkeiten. Addiere dann die Ergebnisse.':'Folge dem Weg von „Start“ bis zum Ende. Multipliziere die beiden Wahrscheinlichkeiten entlang dieses Pfads.',
+        explain:steps.join('<br>')+(multiple?'<br>Zusammen: '+total+' = '+frac(n,d*d)+'.':'.')};
+    })
   ];
 });
 const sets = [conversions,outcomes,trees];
 const guides = [
   '<p><strong>Beispiel mit einem Viertel</strong></p><p>Bruch → Dezimalzahl: 1 ÷ 4 = 0,25.<br>Dezimalzahl → Prozent: 0,25 × 100 = 25. Also 25 %.<br>Prozent → Bruch: 25 % sind 25 von 100. Das ist 25/100 oder 1/4.</p>',
   '<p>Wenn alle Möglichkeiten gleich wahrscheinlich sind, zählst du zuerst, wie viele zur Frage passen. Das ist der Zähler. Dann zählst du alle Möglichkeiten. Das ist der Nenner.</p><p>Beispiel: 3 von 5 Kugeln sind rot. Die Wahrscheinlichkeit für Rot ist '+frac(3,5)+'.</p>',
-  '<p>Beginne bei „Start“. Jeder Ast steht für ein mögliches Ergebnis beim nächsten Schritt. Die Wahrscheinlichkeiten der Äste, die an derselben Stelle beginnen, ergeben zusammen 1.</p><p>Für einen ganzen Weg multiplizierst du die Wahrscheinlichkeiten entlang seiner Äste.</p>'
+  '<p>Beginne bei „Start“. Jeder Ast steht für ein mögliches Ergebnis beim nächsten Schritt. Die Wahrscheinlichkeiten der Äste, die an derselben Stelle beginnen, ergeben zusammen 1.</p><p><strong>Pfadregel:</strong> Für einen ganzen Pfad multiplizierst du die Wahrscheinlichkeiten entlang seiner Äste.</p><p><strong>Summenregel:</strong> Passen mehrere Pfade zum Ereignis, berechnest du zuerst jeden passenden Pfad und addierst dann die Ergebnisse.</p>'
 ];
 function draw(){
   const bag=bags[mode];
+  const treeType=$('tree-type').value;
+  $('tree-options').hidden=mode!==2;
   if(!bag.length) {
-    bag.push(...sets[mode]);
+    const available=mode===2 && treeType!=='all' ? trees.filter(q=>q.type===treeType) : sets[mode];
+    bag.push(...available);
     for(let i=bag.length-1;i>0;i--){
       const j=Math.floor(Math.random()*(i+1));
       [bag[i],bag[j]]=[bag[j],bag[i]];
@@ -94,7 +113,7 @@ function draw(){
       outcomes.find(q=>q.n===3&&q.d===5),
       trees[0]
     ][mode];
-    if(!stats[mode].seen) {
+    if(!stats[mode].seen && bag.includes(intro)) {
       bag.splice(bag.indexOf(intro),1);
       bag.push(intro);
     }
@@ -165,6 +184,11 @@ $('answer').addEventListener('submit',event=>{
 $('hint').onclick=()=>{if(!finished) show(task.tip);};
 $('solution').onclick=()=>{if(!finished){show('<strong>Lösung</strong><br>'+task.explain);finish();}};
 $('next').onclick=()=>{ $('check').disabled=false;draw();$('inputs').querySelector('input').focus();};
+$('tree-type').onchange=()=>{
+  bags[2].length=0;
+  $('check').disabled=false;
+  draw();
+};
 document.querySelectorAll('nav button').forEach(button=>button.onclick=()=>{
   const selected=Number(button.dataset.mode);
   if(selected===mode) return;
