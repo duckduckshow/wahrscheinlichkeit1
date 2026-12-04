@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="de-AT">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zufall verstehen</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f3fc;color:#202345;font:17px/1.55 system-ui,sans-serif}header{background:#24244d;color:#fff;padding:42px 24px 70px;background-image:radial-gradient(ellipse at 86% 20%,#443c87,transparent 58%)}.wrap{max-width:900px;margin:auto}h1{font-size:clamp(2.4rem,7vw,4rem);line-height:1.04;letter-spacing:-.06em;margin:0 0 12px}header p{margin:0;color:#e3defc}main{padding:0 20px 36px;margin-top:-30px}nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px;background:white;border-radius:17px;box-shadow:0 8px 26px #23204d13}button{font:inherit;font-weight:700;cursor:pointer;border:0;border-radius:10px;padding:10px 15px;background:#eceafb;color:#352a70}button[aria-pressed=true],button.primary{background:#5339ad;color:white}button:hover{filter:brightness(.93)}button:focus-visible,input:focus-visible{outline:3px solid #8670ef;outline-offset:3px}article,details{background:white;border:1px solid #e1e2f2;border-radius:19px;padding:clamp(18px,4vw,36px);margin-top:16px}article{box-shadow:0 8px 30px #23204d0b}.top,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.category{color:#5339ad;font-weight:750}.score{color:#535671;font-size:.92em}h2{font-size:clamp(1.45rem,4vw,2rem);line-height:1.23;margin:13px 0}.story{white-space:pre-line}.math{display:inline-grid;text-align:center;line-height:1.17;vertical-align:middle;margin:0 3px}.math span:first-child{border-bottom:1px solid;padding:0 5px 2px}.math span:last-child{padding-top:2px}.given{font-size:1.43rem;background:#eeedfc;border-radius:11px;padding:8px 18px;display:inline-block}label{display:block;font-weight:650}input{font:inherit;border:1.5px solid #8889aa;border-radius:8px;padding:8px;width:9rem;color:inherit}input.short{width:7rem}.inputs{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:15px 0}.inputs small{display:block;color:#575973;font-weight:400}.feedback{padding:10px 14px;border-radius:10px;margin:12px 0;background:#fff0d6}.feedback.ok{background:#ddf7e9;color:#115637}.feedback:empty{display:none}.actions{justify-content:flex-start}.next{margin-left:auto}details{padding:13px 20px}summary{cursor:pointer;font-weight:700}.tree{display:block;background:#f5f4ff;border-radius:14px;width:min(100%,340px);margin:10px 0}.tree.single-stage{width:min(100%,205px)}.tree text{font:600 17px system-ui;fill:#28234e}.tree line{stroke:#8276b1;stroke-width:2}.tree .highlight{stroke:#583ac5;stroke-width:4}.tree .weight{paint-order:stroke;stroke:#f5f4ff;stroke-width:8;stroke-linejoin:round}.tree .unknown{fill:#fff;stroke:#583ac5;stroke-width:2}@media(max-width:540px){nav{grid-template-columns:1fr}nav button{text-align:left}.next{margin-left:0}}
+#inputs:has(.fraction-fields){flex-direction:column;align-items:flex-start}
+.fraction-fields{display:grid;grid-template-columns:max-content auto;align-items:center;gap:6px 12px}
+.fraction-fields input{text-align:center;grid-column:1}
+.fraction-fields label{font-size:.92em}
+.fraction-bar{grid-column:1;height:2px;background:#28234e;border-radius:1px}
+</style>
+<header><div class="wrap"><h1>Zufall verstehen</h1><p>Wahrscheinlichkeiten umwandeln, als Bruch angeben und im Baumdiagramm ablesen.</p></div></header>
+<main><div class="wrap">
+<nav aria-label="Übungsbereiche"><button data-mode="0" aria-pressed="true">Schreibweisen</button><button data-mode="1" aria-pressed="false">Einzelereignisse</button><button data-mode="2" aria-pressed="false">Baumdiagramme</button></nav>
+<article aria-labelledby="question">
+<div class="top"><span class="category" id="category"></span><span class="score" id="score"></span></div>
+<h2 id="question"></h2><div class="story" id="story"></div>
+<form id="answer"><div id="inputs" class="inputs"></div><div class="feedback" id="feedback" role="status"></div>
+<div class="actions"><button class="primary" id="check">Prüfen</button><button type="button" id="hint">Tipp</button><button type="button" id="solution">Lösung</button><button type="button" class="next" id="next">Nächste Aufgabe</button></div></form>
+</article>
+<details><summary>So geht’s</summary><div id="guide"></div></details>
+</div></main>
+<script>
+const $ = id => document.getElementById(id);
+const frac = (a,b) => '<span class="math" aria-label="'+a+' von '+b+'"><span>'+a+'</span><span>'+b+'</span></span>';
+const dec = n => new Intl.NumberFormat('de-AT',{maximumFractionDigits:4}).format(n);
+const labels = ['Schreibweisen','Einzelereignisse','Baumdiagramme'];
+const formats = ['Bruch','Dezimalzahl','Prozentzahl'];
+const stats = labels.map(() => ({solved:0, seen:0}));
+const bags = [[],[],[]];
+let mode = 0, task, finished;
+const pairs = [[1,2],[1,4],[3,4],[1,5],[2,5],[3,5],[4,5],[1,10],[3,10],[7,10],[9,10],[1,8],[3,8],[5,8],[1,20],[7,20],[0,1],[1,1]];
+const conversions = pairs.flatMap(([n,d]) => formats.flatMap((_,from) => formats.flatMap((_,to) => {
+  if(from===to) return [];
+  const values = [frac(n,d),dec(n/d),dec(100*n/d)+' %'];
+  const tips = [
+    ['', 'Teile den Zähler durch den Nenner.', 'Teile den Zähler durch den Nenner und multipliziere das Ergebnis mit 100.'],
+    ['Schreibe die Zahl als Bruch mit Nenner 10, 100 oder 1 000, passend zur Anzahl der Nachkommastellen.', '', 'Multipliziere die Dezimalzahl mit 100.'],
+    ['Schreibe die Zahl vor dem Prozentzeichen in den Zähler und 100 in den Nenner. Bei einem Dezimalkomma kannst du Zähler und Nenner mit 10 oder 100 multiplizieren.', 'Teile die Zahl vor dem Prozentzeichen durch 100.', '']
+  ];
+  return [{n,d,to,title:'Gib die Wahrscheinlichkeit als '+formats[to]+' an.',story:'<span class="given">'+values[from]+'</span>', tip:tips[from][to],
+    explain:values[0]+' = '+values[1]+' = '+values[2]+'.'}];
+})));
+const outcomes = [
+  ...[2,3,4,5,6,7,8].flatMap(d => Array.from({length:d-1},(_,i) => {
+    const n=i+1;
+    return {n,d,title:'Wie wahrscheinlich ist Rot?',story:'In einem Beutel liegen '+n+(n===1?' rote Kugel':' rote Kugeln')+' und '+(d-n)+(d-n===1?' blaue Kugel.':' blaue Kugeln.')+'\nDu ziehst blind eine Kugel. Gib die Wahrscheinlichkeit für eine rote Kugel als Bruch an.', explain:'Aus '+d+' Kugeln kommen '+n+' für Rot infrage.'};
+  })),
+  ...[[1,'eine 6'],[3,'eine gerade Zahl'],[2,'eine Zahl größer als 4'],[0,'eine 7'],[6,'eine Zahl kleiner als 7']].map(([n,event])=>({n,d:6,title:'Wie wahrscheinlich ist das beim Würfeln?',story:'Du würfelst einmal mit einem fairen Würfel (Augenzahlen 1 bis 6). Wie wahrscheinlich ist '+event+'? Gib die Wahrscheinlichkeit als Bruch an.',explain:n+' der 6 Augenzahlen erfüllen die Bedingung.'})),
+  ...[[2,8],[3,8],[3,10],[5,10],[4,12],[9,12]].map(([n,d])=>({n,d,title:'Wie wahrscheinlich ist ein Stern?',story:'In einer Box sind '+d+' Karten. Auf '+n+' Karten ist ein Stern. Du ziehst zufällig eine Karte. Wie wahrscheinlich ist es, dass darauf ein Stern ist? Antworte als Bruch.',explain:n+' der '+d+' Karten zeigen einen Stern.'}))
+].map(q=>({...q,to:0,tip:'Zähler: Wie viele Möglichkeiten passen zur Frage? Nenner: Wie viele gleich wahrscheinliche Möglichkeiten gibt es insgesamt?',explain:q.explain+' Die Wahrscheinlichkeit ist '+frac(q.n,q.d)+'.'}));
+function tree(kind, a, b, target) {
+  const edges=[[49,106,160,52,102,73, a],[49,106,160,160,102,146,b]];
+  if(kind) edges.push([208,52,334,27,270,29,a],[208,52,334,79,270,73,b],[208,160,334,133,270,138,a],[208,160,334,185,270,185,b]);
+  const names = [['Start',8,112],['Rot',167,57],['Blau',167,166]];
+  if(kind) names.push(['Rot',341,32],['Blau',341,84],['Rot',341,138],['Blau',341,190]);
+  const alt=edges.map((e,i)=>(i<2?'Start':i<4?'Nach Rot':'Nach Blau')+' zu '+(i%2?'Blau':'Rot')+': '+(i===target?'gesucht':e[6])).join('. ');
+  return '<svg class="tree'+(kind?'':' single-stage')+'" viewBox="0 0 '+(kind?392:235)+' 210" role="img" aria-label="'+alt+'">'+edges.map(([x,y,u,v],i)=>'<line '+(i===target?'class="highlight" ':'')+'x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'"/>').join('')+edges.map(([, , , , x,y,p],i)=>{
+    if(i===target) return '<text class="weight" text-anchor="middle" x="'+x+'" y="'+y+'">?</text>';
+    const [numerator,denominator]=p.split('/');
+    return '<g transform="translate('+x+' '+(y-4)+')" text-anchor="middle"><rect x="-13" y="-19" width="26" height="38" rx="4" fill="#f5f4ff"/><text y="-4">'+numerator+'</text><path d="M -8 0 H 8" stroke="#28234e" stroke-width="1.5"/><text y="15">'+denominator+'</text></g>';
+  }).join('')+names.map(([s,x,y])=>'<text x="'+x+'" y="'+y+'">'+s+'</text>').join('')+'</svg>';
+}
+const trees = [[1,2],[1,3],[2,3],[1,4],[3,4],[2,5],[3,5]].flatMap(([red,d]) => {
+  const blue=d-red, r=red+'/'+d,b=blue+'/'+d;
+  return [
+    ...[0,1,2,3,4,5].map(i=>{
+      const n=i%2?blue:red, color=i%2?'Blau':'Rot';
+      const stage=i<2?'Beim ersten Ziehen':i<4?'Nach einer roten Kugel':'Nach einer blauen Kugel';
+      const setup=i<2?'Du ziehst einmal blind aus einem Beutel mit roten und blauen Kugeln.':'Du ziehst zweimal blind aus demselben Beutel. Nach dem ersten Ziehen legst du die Kugel zurück.';
+      return {n,d,to:0,title:'Welche Wahrscheinlichkeit fehlt am Ast mit dem Fragezeichen?',story:setup+' '+stage+' ist die Wahrscheinlichkeit für '+color+' gesucht.'+tree(i>=2,r,b,i),tip:'Die beiden Äste, die an derselben Stelle beginnen, ergeben zusammen 1. Bei '+d+' im Nenner ist 1 gleich '+d+'/'+d+'.',explain:'Ziehe die Wahrscheinlichkeit des anderen Astes von 1 ab. '+frac(d,d)+' − '+frac(d-n,d)+' = '+frac(n,d)+'.'};
+    }),
+    {n:red*blue,d:d*d,to:0,title:'Wie wahrscheinlich ist zuerst Rot, dann Blau?',story:'Du ziehst zweimal blind. Nach dem ersten Ziehen legst du die Kugel zurück. Folge dem Weg für zuerst Rot und dann Blau. Gib die Wahrscheinlichkeit für den ganzen Weg als Bruch an.'+tree(true,r,b,-1),tip:'Multipliziere die Wahrscheinlichkeiten der beiden Äste auf diesem Weg. Bei Brüchen rechnest du Zähler mal Zähler und Nenner mal Nenner.',explain:frac(red,d)+' · '+frac(blue,d)+' = '+frac(red*blue,d*d)+'.'}
+  ];
+});
+const sets = [conversions,outcomes,trees];
+const guides = [
+  '<p><strong>Beispiel mit einem Viertel</strong></p><p>Bruch → Dezimalzahl: 1 ÷ 4 = 0,25.<br>Dezimalzahl → Prozent: 0,25 × 100 = 25. Also 25 %.<br>Prozent → Bruch: 25 % sind 25 von 100. Das ist 25/100 oder 1/4.</p>',
+  '<p>Wenn alle Möglichkeiten gleich wahrscheinlich sind, zählst du zuerst, wie viele zur Frage passen. Das ist der Zähler. Dann zählst du alle Möglichkeiten. Das ist der Nenner.</p><p>Beispiel: 3 von 5 Kugeln sind rot. Die Wahrscheinlichkeit für Rot ist '+frac(3,5)+'.</p>',
+  '<p>Beginne bei „Start“. Jeder Ast steht für ein mögliches Ergebnis beim nächsten Schritt. Die Wahrscheinlichkeiten der Äste, die an derselben Stelle beginnen, ergeben zusammen 1.</p><p>Für einen ganzen Weg multiplizierst du die Wahrscheinlichkeiten entlang seiner Äste.</p>'
+];
+function draw(){
+  const bag=bags[mode];
+  if(!bag.length) {
+    bag.push(...sets[mode]);
+    for(let i=bag.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [bag[i],bag[j]]=[bag[j],bag[i]];
+    }
+    const intro = [
+      conversions.find(q=>q.n===1&&q.d===4&&q.to===1&&q.story.includes('class="math"')),
+      outcomes.find(q=>q.n===3&&q.d===5),
+      trees[0]
+    ][mode];
+    if(!stats[mode].seen) {
+      bag.splice(bag.indexOf(intro),1);
+      bag.push(intro);
+    }
+  }
+  task=bag.pop();
+  finished=false;
+  stats[mode].seen++;
+  $('category').textContent=labels[mode];
+  $('question').textContent=task.title;
+  $('story').innerHTML=task.story;
+  $('guide').innerHTML=guides[mode];
+  $('inputs').innerHTML=task.to===0 && mode!==0
+    ? '<div class="fraction-fields" role="group" aria-label="Wahrscheinlichkeit als Bruch"><input id="numerator" class="short" inputmode="numeric" autocomplete="off"><label for="numerator">Zähler'+(mode===1?' · passende Möglichkeiten':'')+'</label><span class="fraction-bar" aria-hidden="true"></span><input id="denominator" class="short" inputmode="numeric" autocomplete="off"><label for="denominator">Nenner'+(mode===1?' · alle Möglichkeiten':'')+'</label></div>'
+    : task.to===0
+    ? '<label>Zähler <small>obere Zahl</small><input id="numerator" class="short" inputmode="numeric" autocomplete="off"></label><label>Nenner <small>untere Zahl</small><input id="denominator" class="short" inputmode="numeric" autocomplete="off"></label>'
+    : '<label>'+formats[task.to]+'<br><input id="value" inputmode="decimal" autocomplete="off"></label>'+(task.to===2?'<strong aria-hidden="true">%</strong>':'');
+  if(mode===1) $('inputs').insertAdjacentHTML('beforeend','<small>Trage die Anzahlen ein, die du in der Aufgabe zählst.</small>');
+  show('');
+  renderScore();
+}
+function renderScore(){
+  $('score').textContent=stats[mode].solved+' selbst gelöst';
+}
+function show(message,ok=false){
+  $('feedback').classList.toggle('ok',ok);
+  $('feedback').innerHTML=message;
+}
+function finish(){
+  finished=true;
+  $('check').disabled=true;
+  $('inputs').querySelectorAll('input').forEach(input=>input.readOnly=true);
+  $('next').focus();
+}
+const integer = s => /^\d{1,9}$/.test(s) ? Number(s) : NaN;
+$('answer').addEventListener('submit',event=>{
+  event.preventDefault();
+  if(finished) return;
+  let correct, equivalent=false;
+  if(task.to===0){
+    const n=integer($('numerator').value.trim()),d=integer($('denominator').value.trim());
+    if(!Number.isFinite(n)||!Number.isFinite(d)||d===0){
+      show('Schreib in beide Felder eine ganze Zahl. Der Nenner muss größer als 0 sein.');
+      return;
+    }
+    equivalent=n*task.d===d*task.n;
+    correct=equivalent&&(mode!==1||(n===task.n&&d===task.d));
+  } else {
+    let raw=$('value').value.trim();
+    if(task.to===2) raw=raw.replace(/\s*%$/,'');
+    if(!/^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(raw)){
+      show('Gib eine Zahl ein. Für Nachkommastellen kannst du ein Komma oder einen Punkt verwenden.');
+      return;
+    }
+    const expected=task.n/task.d*(task.to===2?100:1);
+    correct=Math.abs(Number(raw.replace(',','.'))-expected)<1e-10;
+  }
+  if(correct){
+    stats[mode].solved++;
+    renderScore();
+    show('<strong>Richtig!</strong> '+task.explain,true);
+    finish();
+  } else if(equivalent) {
+    show('Dein Bruch hat den richtigen Wert. Trage für diese Zählaufgabe die tatsächlichen Anzahlen ein: oben die passenden Möglichkeiten, unten alle Möglichkeiten.');
+  } else {
+    show('Versuch es noch einmal. '+task.tip);
+  }
+});
+$('hint').onclick=()=>{if(!finished) show(task.tip);};
+$('solution').onclick=()=>{if(!finished){show('<strong>Lösung</strong><br>'+task.explain);finish();}};
+$('next').onclick=()=>{ $('check').disabled=false;draw();$('inputs').querySelector('input').focus();};
+document.querySelectorAll('nav button').forEach(button=>button.onclick=()=>{
+  const selected=Number(button.dataset.mode);
+  if(selected===mode) return;
+  mode=selected;
+  document.querySelectorAll('nav button').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+  $('check').disabled=false;
+  draw();
+});
+draw();
+</script>
+</html>
