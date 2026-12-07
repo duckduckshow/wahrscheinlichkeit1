@@ -31,14 +31,14 @@ const formats = ['Bruch','Dezimalzahl','Prozentzahl'];
 const stats = labels.map(() => ({solved:0, seen:0}));
 const bags = [[],[],[]];
 let mode = 0, task, finished;
-const pairs = [[1,2],[1,4],[3,4],[1,5],[2,5],[3,5],[4,5],[1,10],[3,10],[7,10],[9,10],[1,8],[3,8],[5,8],[1,20],[7,20]];
+const pairs = [[1,2],[1,4],[3,4],[1,5],[2,5],[3,5],[4,5],[1,10],[3,10],[7,10],[9,10],[13,25],[31,50],[67,100],[1,20],[7,20]];
 const conversions = pairs.flatMap(([n,d]) => formats.flatMap((_,from) => formats.flatMap((_,to) => {
   if(from===to) return [];
   const values = [frac(n,d),dec(n/d),dec(100*n/d)+' %'];
   const tips = [
     ['', 'Teile den Zähler durch den Nenner.', 'Teile den Zähler durch den Nenner und multipliziere das Ergebnis mit 100.'],
-    ['Schreibe die Zahl als Bruch mit Nenner 10, 100 oder 1 000, passend zur Anzahl der Nachkommastellen.', '', 'Multipliziere die Dezimalzahl mit 100.'],
-    ['Schreibe die Zahl vor dem Prozentzeichen in den Zähler und 100 in den Nenner. Bei einem Dezimalkomma kannst du Zähler und Nenner mit 10 oder 100 multiplizieren.', 'Teile die Zahl vor dem Prozentzeichen durch 100.', '']
+    ['Schreibe die Dezimalzahl in Hundertsteln. Bei 0,3 kannst du 0,30 schreiben. Das sind 30 Hundertstel.', '', 'Multipliziere die Dezimalzahl mit 100.'],
+    ['Schreibe die Zahl vor dem Prozentzeichen in den Zähler und 100 in den Nenner.', 'Teile die Zahl vor dem Prozentzeichen durch 100.', '']
   ];
   return [{n,d,to,title:'Gib die Wahrscheinlichkeit als '+formats[to]+' an.',story:'<span class="given">'+values[from]+'</span>', tip:tips[from][to],
     explain:values[0]+' = '+values[1]+' = '+values[2]+'.'}];
